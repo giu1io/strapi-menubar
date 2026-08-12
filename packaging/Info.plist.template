@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Info.plist template for the packaged .app bundle.
+  Tokens of the form __NAME__ are substituted by scripts/release.sh at build time.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Strapi Menu Bar</string>
+    <key>CFBundleDisplayName</key>
+    <string>Strapi Menu Bar</string>
+    <key>CFBundleExecutable</key>
+    <string>StrapiMenuBar</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.giuliomontagner.StrapiMenuBar</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>__SHORT_VERSION__</string>
+    <key>CFBundleVersion</key>
+    <string>__BUILD_VERSION__</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <!-- Agent (menu-bar-only) app: no Dock icon, no app-switcher entry.
+         Matches the .accessory activation policy set in AppDelegate, but
+         applied before launch so there is no Dock-icon flash. -->
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>__COPYRIGHT__</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <!-- Sparkle auto-update configuration. -->
+    <!-- Appcast feed: GitHub redirects /releases/latest/download/<asset> to the
+         newest release's asset, so this always resolves to the current
+         appcast.xml. release.sh uploads appcast.xml to every release. -->
+    <key>SUFeedURL</key>
+    <string>https://github.com/giu1io/strapi-menubar/releases/latest/download/appcast.xml</string>
+    <!-- EdDSA public key. Sparkle verifies every downloaded update against this;
+         the matching private key lives in the keychain and never ships.
+         Substituted by release.sh from $SPARKLE_PUBLIC_ED_KEY. -->
+    <key>SUPublicEDKey</key>
+    <string>__SPARKLE_PUBLIC_ED_KEY__</string>
+    <!-- Let Sparkle check on its own schedule once the user opts in; the first
+         run prompts for permission per Sparkle's default flow. -->
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+</dict>
+</plist>

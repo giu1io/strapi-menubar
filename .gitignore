@@ -1,0 +1,29 @@
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+.DS_Store
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+credentials.*
+secrets.*
+
+# Private keys, signing credentials, and provisioning profiles
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+
+# Release artifacts produced by scripts/release.sh
+dist/
+
+# Editor settings
+.vscode/

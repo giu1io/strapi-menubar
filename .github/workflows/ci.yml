@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+concurrency:
+  # Supersede in-flight runs for the same ref. Keeps us well inside the Free
+  # plan's 5-concurrent-macOS-job cap (standard runners are free and unlimited
+  # on public repos, but concurrency is still capped).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pin Xcode rather than riding the image default: macos-15 ships 16.0
+      # through 26.3, and an image bump could otherwise break the build with no
+      # commit from us. 16.4 is the current default and covers
+      # swift-tools-version 5.9 / .macOS(.v13).
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Test
+        run: swift test
+
+  package:
+    # Unsigned packaging smoke test: catches Info.plist substitution, the
+    # universal build and Sparkle framework embedding without any credentials.
+    # PRs get `test` (the fast signal); this runs a full universal release
+    # build, so it's reserved for develop merges.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # release.sh derives VERSION from `git describe --tags`. The default
+          # shallow clone has no tags, which would silently produce 0.0.0.
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+
+      - name: Build unsigned DMG
+        # No SIGN_IDENTITY -> unsigned, notarization skipped, no appcast.
+        # That path is explicitly supported by release.sh (local smoke test).
+        run: scripts/release.sh
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: StrapiMenuBar-unsigned-${{ github.sha }}
+          path: dist/*.dmg
+          retention-days: 14
+          if-no-files-found: error
