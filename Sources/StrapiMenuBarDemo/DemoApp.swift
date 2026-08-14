@@ -12,6 +12,9 @@ struct StrapiMenuBarDemoApp: App {
     // The demo has no real updater; the base interface reports unavailable so
     // MenuContentView/SettingsView hide the updates controls.
     @StateObject private var updater = UpdaterInterface()
+    // The demo isn't a bundled `.app`, so this reports unavailable and the
+    // Settings "Open at login" toggle hides itself.
+    @StateObject private var loginItem = LoginItemService()
 
     init() {
         // A throwaway defaults domain so the demo can seed watched folders
@@ -39,6 +42,7 @@ struct StrapiMenuBarDemoApp: App {
                 .environmentObject(settings)
                 .environmentObject(store)
                 .environmentObject(updater)
+                .environmentObject(loginItem)
         }
         .windowResizability(.contentSize)
     }

@@ -134,6 +134,13 @@ public struct MenuContentView: View {
 
 /// A single instance row: name + port + metrics, open-in-IDE (row click),
 /// open-admin and stop buttons.
+///
+/// The stop confirmation is rendered **inline, inside the row** rather than as a
+/// `confirmationDialog`/`NSAlert`. A `MenuBarExtra(.window)` panel closes the
+/// moment it resigns key, and presenting a separate window does exactly that:
+/// the panel dismisses, tearing down the host view, and the orphaned dialog's
+/// buttons never reach a live `store`. Anything that needs a confirmation here
+/// has to stay within the panel's own window.
 struct InstanceRow: View {
     let instance: StrapiInstance
     @EnvironmentObject var settings: AppSettings
@@ -142,6 +149,24 @@ struct InstanceRow: View {
     @State private var confirmingKill = false
 
     var body: some View {
+        Group {
+            if confirmingKill && !instance.isTerminating {
+                killConfirmation
+            } else {
+                normalRow
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(rowBackground)
+        // The panel keeps its view tree alive between openings, so a prompt left
+        // on screen when the user clicked away would still be there next time.
+        // Reset it whenever the row (re)appears.
+        .onAppear { confirmingKill = false }
+        .onChange(of: instance.isTerminating) { _ in confirmingKill = false }
+    }
+
+    private var normalRow: some View {
         HStack(spacing: 8) {
             statusIcon
                 .frame(width: 16)
@@ -189,26 +214,47 @@ struct InstanceRow: View {
             .foregroundStyle(instance.isTerminating ? Color.secondary : Color.red)
             .disabled(instance.isTerminating)
             .help(instance.isTerminating ? "Stopping…" : "Stop this instance")
-            .confirmationDialog(
-                "Stop \(instance.name)?",
-                isPresented: $confirmingKill,
-                titleVisibility: .visible
-            ) {
-                Button("Stop Instance", role: .destructive) { store.stop(instance) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(confirmationMessage)
-            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .background(rowBackground)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture {
             store.open(instance)
         }
         .help("Open \(instance.projectRoot) in your IDE")
+    }
+
+    /// The inline confirmation that takes over the row. Deliberately compact: it
+    /// has to fit the row's footprint so the list doesn't jump underneath the
+    /// pointer while the user is aiming at a button.
+    private var killConfirmation: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .frame(width: 16)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Stop \(instance.name)?")
+                    .font(.system(.body, design: .monospaced))
+                    .lineLimit(1)
+                Text(confirmationMessage)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 4)
+
+            Button("Cancel") { confirmingKill = false }
+                .controlSize(.small)
+
+            Button("Stop") {
+                confirmingKill = false
+                store.stop(instance)
+            }
+            .controlSize(.small)
+            .tint(.red)
+        }
     }
 
     /// The caption under the name: the location plus whatever metrics resolved.
@@ -222,10 +268,11 @@ struct InstanceRow: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Kept to one short line: it sits in the row now, not in a full-width alert.
     private var confirmationMessage: String {
         let where_ = instance.port.map { "on port \($0)" } ?? "with no detected port"
-        return "This stops the \(instance.command.label) server \(where_) "
-            + "and its \(instance.pids.count) process(es). Unsaved work in the running app may be lost."
+        return "Stops the \(instance.command.label) server \(where_) "
+            + "and its \(instance.pids.count) process(es)."
     }
 
     private var kindBadge: some View {
