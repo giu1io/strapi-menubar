@@ -124,6 +124,12 @@ Two deliberate choices here:
 
 Confirmation is on by default, since a dev server can hold unsaved state. A process surviving SIGKILL (essentially only when it isn't yours to signal) is surfaced as an error rather than silently reported as stopped.
 
+### Open at login
+
+**Settings › General › Open at login** registers the app with `SMAppService` (macOS 13+), the same mechanism System Settings › Login Items uses — so the system, not this app's settings file, is the source of truth. Flip it there and the toggle reflects it next time the Settings window opens.
+
+The toggle only appears in a **packaged `.app`**. `SMAppService` registers an app *bundle*, and under `swift run` or the demo build there is no bundle to register — so rather than showing a control that would silently fail, it's hidden, exactly as the updates section is. If a registration does fail, the toggle snaps back to the system's real state instead of staying where you left it.
+
 ## Project layout
 
 The reusable code lives in a library target, `StrapiMenuBarCore`; two thin executables (`StrapiMenuBar`, the real app, and `StrapiMenuBarDemo`, a fixed-data build for screenshots) supply only their own `@main`.
@@ -140,6 +146,7 @@ Sources/StrapiMenuBarCore/       the library: models, services, store, views
   StrapiProcessService.swift     process-table discovery + CPUSampler
   KillService.swift              graceful tree termination with SIGKILL escalation
   IDEService.swift               open-in-IDE / open-URL / open-in-Finder
+  LoginItemService.swift         "Open at login" via SMAppService (bundled .app only)
   Shell.swift                    runs external tools with an augmented PATH
 Sources/StrapiMenuBar/
   App.swift                      @main app, MenuBarExtra + Settings window
@@ -153,10 +160,10 @@ Sources/StrapiMenuBarDemo/
 swift test
 ```
 
-The suite uses [Swift Testing](https://developer.apple.com/documentation/testing) (`import Testing`, `@Test`/`@Suite`/`#expect`) and covers the pure logic: `ps`/`lsof` parsing against **real captured output** (including the `DD-HH:MM:SS` elapsed-time form and duplicate port descriptors), the classifier's rejection of every real near-miss process, folder/depth matching, project-root resolution, tree collapsing and aggregation, the CPU sampler's delta arithmetic and its guards, settings persistence, and the kill service's ordering and escalation (driven through injected signal hooks, so no real process is signalled).
+The suite uses [Swift Testing](https://developer.apple.com/documentation/testing) (`import Testing`, `@Test`/`@Suite`/`#expect`) and covers the pure logic: `ps`/`lsof` parsing against **real captured output** (including the `DD-HH:MM:SS` elapsed-time form and duplicate port descriptors), the classifier's rejection of every real near-miss process, folder/depth matching, project-root resolution, tree collapsing and aggregation, the CPU sampler's delta arithmetic and its guards, settings persistence, `LoginItemService`'s unavailable-path contract (no bundle → not available, toggle/refresh inert, so tests never touch the real login-item registry), and the kill service's ordering and escalation (driven through injected signal hooks, so no real process is signalled).
 
 ## Prototype status
 
-- **Working**: folder configuration with per-folder depth, instance discovery with forked-child collapsing, live port/uptime/CPU/memory, monorepo-vs-app tagging, open-in-IDE, open admin panel, graceful tree kill with confirmation and SIGKILL escalation, auto-refresh + manual refresh, dock-less menu bar presence.
+- **Working**: folder configuration with per-folder depth, instance discovery with forked-child collapsing, live port/uptime/CPU/memory, monorepo-vs-app tagging, open-in-IDE, open admin panel, graceful tree kill with confirmation and SIGKILL escalation, auto-refresh + manual refresh, dock-less menu bar presence, open at login (packaged builds).
 - **Best-effort**: the port is whatever the tree is listening on, so an instance that hasn't bound yet (still booting) shows no port and no admin button until it does. CPU needs two scans before it reports. An instance whose cwd `lsof` can't read is skipped.
-- **Not built**: no launch-at-login, no notifications.
+- **Not built**: no notifications.
