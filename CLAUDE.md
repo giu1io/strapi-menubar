@@ -101,6 +101,24 @@ constraints that bite:
 - **`main` only moves via a `--no-ff` merge from `develop`**, and every commit on
   it is a tagged release. `publish-release.sh` enforces this before it tags.
 
+## Open at login (`LoginItemService`)
+
+Launch-at-login is a `@MainActor ObservableObject` in Core (`LoginItemService`)
+wrapping `SMAppService.mainApp` (macOS 13+, from the system `ServiceManagement`
+framework — no third-party dep, so unlike Sparkle it can live in Core rather than
+the app target). The **system** is the source of truth here, not `AppSettings`:
+macOS remembers the registration and the user can also flip it in System Settings
+› Login Items, so the service reads/writes `SMAppService` directly and mirrors the
+status into a published `isEnabled` for the Settings toggle; `refresh()` (called
+on the settings window's `.onAppear`) re-reads the live status. Registration only
+works for a real bundled `.app`, so `isAvailable` gates the "General → Open at
+login" section the same way `UpdaterInterface.isAvailable` gates the updates
+section — hidden under `swift run`/demo, so there's never a dead toggle that
+silently fails. Both app targets inject it into the environment for the Settings
+window only (nothing in the panel exposes it); the demo's instance reports
+unavailable. A failed register/unregister snaps `isEnabled` back to the real
+status so the toggle never lies about what the system will do.
+
 ## Not built
 
-No launch-at-login, no notifications.
+No notifications.

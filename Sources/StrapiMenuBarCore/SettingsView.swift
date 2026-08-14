@@ -2,11 +2,12 @@ import SwiftUI
 import AppKit
 
 /// Settings window: watched folders (with per-folder depth), IDE command,
-/// refresh interval, and kill confirmation.
+/// refresh interval, kill confirmation and launch-at-login.
 public struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var store: InstanceStore
     @EnvironmentObject var updater: UpdaterInterface
+    @EnvironmentObject var loginItem: LoginItemService
 
     public init() {}
 
@@ -18,6 +19,10 @@ public struct SettingsView: View {
                 ideSection
                 Divider()
                 behaviourSection
+                if loginItem.isAvailable {
+                    Divider()
+                    generalSection
+                }
                 if updater.isAvailable {
                     Divider()
                     updatesSection
@@ -26,6 +31,9 @@ public struct SettingsView: View {
             .padding(20)
         }
         .frame(width: 520, height: 560)
+        // The system (or System Settings) may have changed the login-item state
+        // while we were closed — re-read it whenever the window appears.
+        .onAppear { loginItem.refresh() }
     }
 
     // MARK: Folders
@@ -133,6 +141,21 @@ public struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    // MARK: General
+
+    /// Launch-at-login, backed by `SMAppService`. Only shown for a bundled `.app`
+    /// (`LoginItemService.isAvailable`); hidden under `swift run`/demo where there
+    /// is no bundle to register.
+    private var generalSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("General").font(.headline)
+            Toggle("Open at login", isOn: $loginItem.isEnabled)
+            Text("Start Strapi Menu Bar automatically when you log in.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 
