@@ -8,8 +8,9 @@
 #   2. tag the current commit           → annotated git tag vX.Y.Z
 #   3. push the tag to origin
 #   4. scripts/release.sh                → signed + notarized + stapled DMG
-#   5. gh release create                 → GitHub release with auto-generated
-#                                          changelog + the DMG attached
+#   5. gh release create                 → GitHub release with a grouped
+#                                          changelog (scripts/changelog.sh)
+#                                          + the DMG attached
 #
 # Signing is REQUIRED: this script refuses to publish unless SIGN_IDENTITY and
 # NOTARY_PROFILE are set, so a public release can never ship an unsigned DMG.
@@ -154,14 +155,21 @@ APPCAST_PATH="$REPO_ROOT/dist/appcast.xml"
 [[ -f "$APPCAST_PATH" ]] || die "expected appcast not found at ${APPCAST_PATH} — is the Sparkle private key in the keychain?"
 
 # ── 4. Publish the GitHub release ────────────────────────────────────────────
+# Notes come from scripts/changelog.sh, not `gh --generate-notes`: the latter
+# emits a flat "What's Changed" PR list and leans on the compare link to explain
+# the release. changelog.sh groups the commits into Added/Fixed/Changed and
+# keeps the compare link as a footer.
+echo "▸ building changelog"
+NOTES_FILE="$(mktemp)"
+trap 'rm -f "$NOTES_FILE"' EXIT
+"$REPO_ROOT/scripts/changelog.sh" "$TAG" "$PREV_TAG" >"$NOTES_FILE" \
+    || die "failed to generate the changelog"
+
 echo "▸ creating GitHub release ${TAG}"
 GH_ARGS=(release create "$TAG" "$DMG_PATH" "$APPCAST_PATH"
          --title "Strapi Menu Bar ${TAG}"
-         --generate-notes)
+         --notes-file "$NOTES_FILE")
 
-# Anchor auto-generated notes at the previous tag when there is one; otherwise
-# gh summarizes the whole history, which is the right default for a first release.
-[[ -n "$PREV_TAG" ]] && GH_ARGS+=(--notes-start-tag "$PREV_TAG")
 [[ "${DRAFT:-0}" == "1" ]]      && GH_ARGS+=(--draft)
 [[ "${PRERELEASE:-0}" == "1" ]] && GH_ARGS+=(--prerelease)
 
